@@ -1,0 +1,671 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Charging Siting in Bangladesh</title>
+<meta name="claude:search" content="An interactive research portfolio page on choosing EV charging station sites along Bangladesh's national highways. A GIS multi-criteria analysis with Delphi-AHP weights on six layers finds 87 candidate sites; Street View views of each site are then checked with LangSAM (Grounding DINO + SAM 2) and scored with an EV Charging Station Suitability Index. 72 sites are confirmed and 15 are false positives. Includes a map explorer, an index calculator, before/after segmentation sliders and the scoring code.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0d10);--ink:light-dark(#0e1116,#eef0f2);--mute:light-dark(#545b63,#a2a9b1);
+--line:light-dark(#d5d9d2,#2a2f36);--panel:light-dark(#f1f3ef,#13161b);--code:light-dark(#f7f8f5,#101317);
+--link:light-dark(#0b7a6f,#45d1bf);--sun:#ffc531;--grid:light-dark(rgba(14,17,22,.05),rgba(238,240,242,.045));
+--bad:light-dark(#d8202a,#ff5a5f);--ok:light-dark(#1d8a3a,#4cc26a);--miss:light-dark(#1f6fe0,#5c9bff);
+--b1:light-dark(#cfd4db,#3a3f52);--b2:light-dark(#9aa1ab,#535a70);--b3:light-dark(#7b828c,#2c3142);--dim:light-dark(#b7bcc2,#4a5058)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "IBM Plex Sans",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,nav b,.fig b,.gm,.big b{font-family:"Space Grotesk",system-ui,sans-serif}
+h1,h2,h3{line-height:1.05;margin:0 0 .5em}
+h1,h2{font-weight:700;letter-spacing:-.025em}
+h1{font-size:clamp(34px,4.6vw,56px)}h2{font-size:clamp(28px,3.4vw,40px)}h3{font-size:21px;font-weight:700;letter-spacing:-.01em}
+p{margin:0 0 1em;max-width:70ch}a{color:var(--link)}
+img{max-width:100%;height:auto;display:block}
+pre,code,.mono{font-family:"IBM Plex Mono",ui-monospace,Consolas,monospace}
+.band{padding-block:clamp(36px,5vw,76px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.alt{background-color:var(--panel);background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);background-size:28px 28px}
+nav{position:sticky;top:0;z-index:6;background:#0e1116;border-bottom:3px solid var(--sun)}
+nav .wrap{display:flex;gap:6px 22px;align-items:center;padding:12px max(5vw,16px);overflow-x:auto;white-space:nowrap}
+nav b{color:#fff;font-size:18px;margin-right:8px;display:flex;align-items:center;gap:9px}
+nav b::before{content:"";width:15px;height:15px;background:var(--sun);box-shadow:0 0 0 4px rgba(255,197,49,.25)}
+nav a{color:#e9ecef;text-decoration:none;font-size:15px;padding:8px 0;flex:none}nav a:hover{color:var(--sun)}
+nav a.on{color:var(--sun);box-shadow:inset 0 -3px 0 var(--sun)}
+#prog{position:absolute;left:0;bottom:-3px;height:3px;width:100%;background:#fff;transform-origin:0 50%;transform:scaleX(0)}
+.kick{display:inline-block;background:var(--sun);color:#0e1116;font-weight:600;font-size:14px;padding:3px 10px;margin:0 0 12px}
+.coord{display:flex;flex-wrap:wrap;gap:6px 18px;font:500 13px/1.4 "IBM Plex Mono",monospace;color:var(--mute);margin-bottom:18px}
+.coord span:first-child{color:var(--ink)}
+.lede{font-size:18px;color:var(--mute)}
+.hero{display:grid;gap:34px;grid-template-columns:minmax(0,1fr);align-items:center}
+@media(min-width:980px){.hero{grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr)}}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:18px;margin:26px 0}
+.fig b{display:block;font-size:clamp(32px,3.6vw,44px);font-weight:700;letter-spacing:-.02em;line-height:1}
+.fig span{font-size:14px;color:var(--mute)}
+.lab{border:1.5px solid var(--ink);box-shadow:8px 8px 0 var(--sun);background:var(--bg);padding:12px}
+.key{display:flex;flex-wrap:wrap;gap:6px 16px;font-size:14px;color:var(--mute);margin-top:8px}
+.sw{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid var(--ink)}
+/* before / after slider */
+.cmp{position:relative;--x:50%;overflow:hidden;background:#000;user-select:none}
+.cmp img{width:100%;height:auto}
+.cmp .ov{position:absolute;inset:0;clip-path:inset(0 calc(100% - var(--x)) 0 0)}
+.cmp .ov img{height:100%;object-fit:fill}
+.cmp .hd{position:absolute;top:0;bottom:0;left:var(--x);width:3px;margin-left:-1.5px;background:var(--sun);pointer-events:none;box-shadow:0 0 0 1px #0e1116}
+.cmp .hd::after{content:"◀ ▶";position:absolute;top:50%;left:50%;translate:-50% -50%;background:var(--sun);color:#0e1116;font:600 12px/1 "IBM Plex Mono",monospace;padding:9px 8px;border:1.5px solid #0e1116;white-space:nowrap}
+.cmp input{position:absolute;inset:0;width:100%;height:100%;margin:0;opacity:0;cursor:ew-resize}
+.cmp:has(input:focus-visible){outline:3px solid var(--link);outline-offset:3px}
+.cmp .tg{position:absolute;top:10px;font:600 12px "IBM Plex Mono",monospace;background:#0e1116;color:#fff;padding:3px 8px;pointer-events:none}
+.cmp .tl{left:10px}.cmp .tr{right:10px}
+/* cards and infographics */
+figure.ig,.card{margin:0;background:var(--bg);border:1.5px solid var(--ink);box-shadow:6px 6px 0 var(--sun);padding:18px}
+.ig svg{display:block;width:100%;height:auto}
+svg text{font-family:"IBM Plex Sans",system-ui,sans-serif}
+.ig figcaption{font-size:15px;color:var(--mute);margin-top:10px}
+.ig figcaption b{display:block;color:var(--ink);font:700 19px/1.2 "Space Grotesk",sans-serif;margin-bottom:3px}
+.g2{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,340px),1fr));align-items:start}
+.big b small{font-size:.5em;font-weight:500}
+#exBtn{max-width:920px}
+.g3{display:grid;gap:20px;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr))}
+.g4{display:grid;gap:18px;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr))}
+h3.sub{margin-top:44px}
+.gap{border-left:6px solid var(--sun);padding:6px 0 6px 16px;margin-top:28px;font-size:18px;font-weight:500}
+button{font:inherit;font-size:15px;min-height:42px;border-radius:3px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);padding:0 14px;cursor:pointer;font-weight:600}
+button:hover{background:var(--panel)}
+.go{background:var(--sun);color:#0e1116;border-color:#0e1116;box-shadow:3px 3px 0 #0e1116}.go:hover{background:var(--sun)}
+.go:active{translate:2px 2px;box-shadow:1px 1px 0 #0e1116}
+:focus-visible{outline:3px solid var(--link);outline-offset:2px}
+.tabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 14px}
+.tabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.chips{list-style:none;padding:0;margin:12px 0;display:flex;flex-wrap:wrap;gap:8px}
+.chips li{font:500 14px "IBM Plex Mono",monospace;padding:4px 10px;border:1.5px solid var(--ink);background:var(--bg)}
+.chips li.y{background:var(--sun);color:#0e1116;border-color:#0e1116}
+.gl{background:var(--bg);border:1.5px solid var(--ink);padding:18px 16px 16px;transition:translate .25s ease,box-shadow .25s ease}
+.gl:hover{translate:0 -4px;box-shadow:6px 6px 0 var(--sun)}
+.gi{width:60px;height:60px;border-radius:50%;background:var(--sun);display:grid;place-items:center;margin-bottom:12px}
+.gi svg{width:34px;height:34px}
+.gl h3{font-size:18px;margin:0 0 6px}.gl p{font-size:14.5px;color:var(--mute);margin:0}
+.gm{display:block;font-size:clamp(26px,2.8vw,34px);font-weight:700;line-height:1;margin-bottom:6px}
+/* datasets */
+.ds{border:1.5px solid var(--ink);background:var(--bg);padding:16px;display:flex;flex-direction:column;gap:6px}
+.ds h3{margin:0;font-size:19px}.ds .wh{font:500 13px "IBM Plex Mono",monospace;color:var(--mute)}
+.ds p{font-size:14.5px;margin:0;color:var(--mute)}
+.mbar{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;margin-top:auto;padding-top:8px;font-size:14px}
+.mbar .t{grid-column:1/-1;height:14px;background:var(--line);overflow:hidden}
+.mbar .t i{display:block;height:100%;background:var(--ink);width:var(--w);transition:width 1.2s cubic-bezier(.2,.7,.2,1)}
+.js .rv:not(.in) .mbar .t i,.js .rv:not(.in) .bars .t i{width:0}
+#dots{display:grid;grid-template-columns:repeat(38,1fr);gap:2px;margin:12px 0 8px;max-width:560px}
+#dots i{aspect-ratio:1;background:var(--ink);transition:opacity .4s ease,transform .4s ease;transition-delay:calc(var(--i)*3ms)}
+#dots i.v{background:var(--miss)}#dots i.t{background:var(--sun);outline:1px solid #0e1116;outline-offset:-1px}#dots i.x{background:transparent;outline:1.5px solid var(--bad);outline-offset:-1.5px}
+.js .rv:not(.in) #dots i{opacity:0;transform:scale(.3)}
+/* architecture diagram */
+.arch svg{display:block;width:100%;height:auto}
+.nd{cursor:pointer}
+.nd rect{fill:var(--bg);stroke:var(--ink);stroke-width:1.5;transition:fill .25s}
+.nd.enc rect{fill:light-dark(#e8ebef,#1d2129)}.nd.hb rect{fill:light-dark(#f4efe1,#272317);stroke-dasharray:5 3}
+.nd text{fill:var(--ink);font-size:15px;font-weight:600;pointer-events:none}
+.nd text.s{font:500 12.5px "IBM Plex Mono",monospace;fill:var(--mute);font-weight:500}
+.nd:hover rect,.nd:focus-visible rect{fill:light-dark(#fff3cf,#3a3215)}
+.nd.on rect{fill:var(--sun);stroke:#0e1116}.nd.on text{fill:#0e1116}
+.arch.focus .nd:not(.on){opacity:.32}
+.ed{stroke:var(--mute);stroke-width:1.6;fill:none}.ed.h{stroke:#b58300;stroke-dasharray:5 4}
+.pl{fill:var(--bg);stroke:var(--ink);stroke-width:1.5}
+#ainfo{border-left:6px solid var(--sun);padding:8px 0 8px 16px;min-height:6.5em;margin-top:14px}
+#ainfo h3{margin:0 0 4px;font-size:20px}#ainfo .mono{font-size:14px;color:var(--link)}
+#ainfo p{margin:.3em 0 0}
+.facts{display:flex;flex-wrap:wrap;gap:8px 26px;margin:16px 0 0;font-size:15px}
+.facts b{font:700 26px/1 "Space Grotesk",sans-serif;display:block}
+/* training timeline */
+.tl3{display:grid;gap:22px;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));counter-reset:s}
+.stg{border:1.5px solid var(--ink);background:var(--bg);padding:18px;position:relative}
+.stg .n{font:500 13px "IBM Plex Mono",monospace;color:var(--link)}
+.stg h3{margin:4px 0 8px}
+.stg ul{margin:0;padding-left:18px;font-size:14.5px}.stg li{margin:3px 0}
+.stg:not(:last-child)::after{content:"→";position:absolute;right:-20px;top:40%;font:700 26px "Space Grotesk";color:var(--sun);text-shadow:0 0 1px #0e1116}
+@media(max-width:700px){.stg::after{display:none}}
+.pbar{display:flex;height:34px;margin:8px 0;gap:2px}
+.pbar span{display:flex;align-items:center;padding-left:8px;font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;transition:flex-grow 1.2s cubic-bezier(.2,.7,.2,1)}
+/* results */
+.bars{display:grid;gap:9px}
+.br{display:grid;grid-template-columns:minmax(0,8.5em) minmax(0,1fr) 4.2em;gap:4px 12px;align-items:center;font-size:15px}
+.br .t{height:22px;background:var(--line);position:relative}
+.br .t i{display:block;height:100%;width:var(--w);background:var(--ink);transition:width .9s cubic-bezier(.2,.7,.2,1)}
+.br .t .ci{position:absolute;top:50%;height:12px;margin-top:-6px;border:2px solid var(--sun);border-block:0;background:linear-gradient(var(--sun),var(--sun)) center/100% 2px no-repeat}
+.br b{font-variant-numeric:tabular-nums;text-align:right}
+.br.u .t i{background:var(--sun);box-shadow:inset 0 0 0 1.5px #0e1116}
+.bars h4{margin:12px 0 0;font-size:15px}
+.big{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(130px,1fr))}
+.big b{display:block;font-size:clamp(30px,3.2vw,40px);font-weight:700;line-height:1}
+.big span{font-size:14px;color:var(--mute)}
+.note{font-size:14px;color:var(--mute)}
+.ch svg{display:block;width:100%;height:auto;overflow:visible}
+.ch .ax{stroke:var(--mute);stroke-width:1}.ch .gr{stroke:var(--line);stroke-width:1}
+.ch .lt{fill:var(--mute);font-size:12px}.ch .vl{fill:var(--ink);font-size:13px;font-weight:600}
+.ch .ln{stroke:var(--ink);stroke-width:2.5;fill:none}
+.ch .pt{fill:var(--sun);stroke:#0e1116;stroke-width:1.5}
+.ch .pt:hover{r:8}
+.trio{display:grid;gap:10px;grid-template-columns:repeat(3,minmax(0,1fr))}
+.trio figure{margin:0}.trio figcaption{font-size:14px;color:var(--mute);margin-top:4px}
+.zoom{padding:0;border:0;background:none;display:block;width:100%;cursor:zoom-in;min-height:0}
+.zoom:hover{background:none}
+.cap{font-size:14px;color:var(--mute);margin-top:8px}
+.leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px;margin:8px 0}
+.leg i{display:inline-block;width:14px;height:14px;margin-right:6px;vertical-align:-2px}
+dialog{border:0;padding:0;background:transparent;max-width:min(96vw,1400px)}
+dialog::backdrop{background:rgba(0,0,0,.8)}
+dialog img{max-height:90vh;width:auto;margin:auto}
+dialog button{position:absolute;top:8px;right:8px}
+.gal{display:grid;gap:22px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:980px){.gal{grid-template-columns:minmax(0,1.4fr) minmax(0,.6fr)}}
+#gPct b{font:700 clamp(40px,5vw,60px)/1 "Space Grotesk",sans-serif;display:block}
+/* method */
+.story{display:block}
+.stick{position:sticky;top:60px;z-index:3;background:var(--bg);padding:8px 0 6px;border-bottom:1px solid var(--line)}
+.stick svg{display:block;width:100%;max-height:30vh;height:auto}
+.stcap{display:flex;justify-content:space-between;gap:10px;font-size:14px;color:var(--mute);flex-wrap:wrap}.stcap b{color:var(--ink)}
+.pips{display:flex;gap:5px;align-items:center}.pips i{width:8px;height:8px;background:var(--line);transition:background .3s}.pips i.on{background:var(--sun);outline:1px solid #0e1116}
+@media(min-width:1000px){.story{display:grid;gap:0 40px;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.steps{order:1}.stick{order:2;top:90px;align-self:start;border:0;padding:0}.stick svg{max-height:none}}
+.step{padding:34px 0;border-top:1px solid var(--line)}.step:first-child{border-top:0}
+.step .k{font:500 14px "IBM Plex Mono",monospace;color:var(--link);margin:0 0 6px}
+.why{font-size:15px;background:var(--panel);border-left:4px solid var(--link);padding:12px 14px;margin:12px 0}
+.why b{color:var(--ink)}
+.codes{display:grid;gap:14px;margin-top:12px}
+.codebox{background:var(--code);border:1.5px solid var(--ink);overflow:hidden}
+.codebox header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:5px 6px 5px 14px;background:var(--ink);color:var(--bg);font-size:14px;font-weight:600}
+.codebox header small{display:block;font:400 12px "IBM Plex Mono",monospace;opacity:.75}
+.codebox button{min-height:34px;font-size:13px;padding:0 12px;background:var(--sun);color:#0e1116;border:0}
+pre{margin:0;padding:14px;overflow-x:auto;font:13px/1.55 "IBM Plex Mono",ui-monospace,Consolas,monospace;max-height:560px}
+pre .c{color:var(--mute)}pre .h{background:color-mix(in srgb,var(--sun) 32%,transparent)}
+pre .el{display:block;color:var(--link);font-style:italic;border-block:1px dashed var(--line);margin:2px 0}
+footer{background:#0e1116;color:#c9ced4;border-top:3px solid var(--sun);font-size:14px}
+footer a{color:var(--sun)}
+/* motion */
+.card,.ds,.stg,.codebox{transition:translate .25s ease,box-shadow .25s ease}
+.ds:hover,.stg:hover{translate:0 -3px;box-shadow:6px 6px 0 var(--sun)}
+.js .rv{opacity:0;transform:translateY(26px);transition:opacity .7s ease,transform .7s cubic-bezier(.2,.7,.2,1),translate .25s ease,box-shadow .25s ease}
+.js .rv.in{opacity:1;transform:none}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}*{transition:none!important}}
+@media(max-width:600px){.br{grid-template-columns:minmax(0,7em) minmax(0,1fr) 3.6em;font-size:14px}.trio{grid-template-columns:minmax(0,1fr)}}
+/* ===== EV page additions ===== */
+:root{--hi:#1d8a3a;--mod:#e39b00;--no:#d8202a;--cy:#22d3d3;--fl:#ff4d4d;--gr:#f2d100;--am:#4a6cff;
+--infra:light-dark(#8c6bc8,#a98be0);--acc:light-dark(#7aa61a,#9cc63a);--env:light-dark(#a8653a,#c98557)}
+h1 .sub{display:block;font-size:.46em;letter-spacing:-.01em;margin-top:.4em;line-height:1.18}
+#waffle{display:grid;grid-template-columns:repeat(15,1fr);gap:5px;margin:4px 0 12px}
+#waffle i{aspect-ratio:1;background:var(--dim);border-radius:2px;transition:background .5s ease,transform .5s ease;transition-delay:calc(var(--i)*22ms)}
+#waffle.on i.h{background:var(--hi)}#waffle.on i.m{background:var(--mod)}#waffle.on i.n{background:var(--no);transform:scale(.8)}
+.wkey{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:14px}
+.wkey i{display:inline-block;width:13px;height:13px;margin-right:6px;vertical-align:-1px;border-radius:2px}
+.wkey b{font-family:"Space Grotesk",sans-serif}
+.pair{display:grid;gap:14px;grid-template-columns:repeat(2,minmax(0,1fr))}
+.pair figure{margin:0;border:1.5px solid var(--line);background:#fff;padding:6px}
+.pair figcaption{font:500 12px "IBM Plex Mono",monospace;color:#545b63;margin-top:4px}
+.pair img{width:100%;height:auto;max-height:460px;object-fit:contain}
+.sq{max-width:470px;width:100%;justify-self:center}
+.tall img{max-height:620px;width:auto;margin:0 auto}
+.ltabs{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 12px}
+.ltabs button{display:flex;gap:8px;align-items:center}
+.ltabs button i{width:10px;height:10px;border-radius:50%}
+.ltabs button[aria-selected=true]{background:var(--ink);color:var(--bg)}
+.lw{font:700 44px/1 "Space Grotesk",sans-serif}
+.cell{display:grid;gap:8px;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;font-size:14.5px}
+.cell select{font:inherit;font-size:14px;min-height:36px;border:1.5px solid var(--ink);background:var(--bg);color:var(--ink);border-radius:3px;padding:0 6px}
+.cell .w{font:500 13px "IBM Plex Mono",monospace;color:var(--mute);text-align:right}
+.tot{display:flex;align-items:baseline;gap:12px;margin-top:14px;border-top:1.5px solid var(--ink);padding-top:10px}
+.tot b{font:700 40px/1 "Space Grotesk",sans-serif}
+.pano{position:relative;border:1.5px solid var(--ink);overflow:hidden;background:#000}
+.pano img{width:100%;height:auto;aspect-ratio:3/1;object-fit:cover;object-position:50% 62%}
+.pano span{position:absolute;bottom:8px;font:600 12px "IBM Plex Mono",monospace;background:#0e1116;color:#fff;padding:2px 7px;translate:-50% 0}
+.vbars{display:grid;gap:8px;margin-top:10px}
+.vb{display:grid;grid-template-columns:6.5em minmax(0,1fr) 3.2em;gap:10px;align-items:center;font-size:14px}
+.vb .t{height:18px;background:var(--line)}.vb .t i{display:block;height:100%;transition:width .6s cubic-bezier(.2,.7,.2,1);box-shadow:inset 0 0 0 1px rgba(14,17,22,.5)}
+.vb b{text-align:right;font-variant-numeric:tabular-nums}
+.gauge{position:relative;height:26px;display:flex;margin:14px 0 26px;font:600 12px "IBM Plex Mono",monospace}
+.gauge span{display:flex;align-items:center;justify-content:center;color:#0e1116}
+.gauge .k{position:absolute;top:-6px;bottom:-6px;width:3px;margin-left:-1.5px;background:var(--ink);transition:left .4s ease}
+.gauge .k::after{content:attr(data-v);position:absolute;top:100%;left:50%;translate:-50% 2px;font:700 13px "Space Grotesk",sans-serif;color:var(--ink);white-space:nowrap}
+.calc{display:grid;gap:14px}
+.cr{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;font-size:14.5px}
+.cr input{grid-column:1/-1;width:100%;accent-color:var(--ink)}
+.cr small{grid-column:1/-1;color:var(--mute);font-size:12.5px}
+.cr b{font-variant-numeric:tabular-nums}
+.tier{display:inline-block;font:600 14px "IBM Plex Sans",sans-serif;padding:3px 10px;border:1.5px solid #0e1116;color:#0e1116}
+table.t{border-collapse:collapse;width:100%;font-size:14.5px;background:var(--bg)}
+table.t th,table.t td{border-bottom:1px solid var(--line);padding:8px 10px;text-align:left;vertical-align:top}
+table.t th{font:600 13px "IBM Plex Mono",monospace;color:var(--mute);border-bottom:1.5px solid var(--ink)}
+table.t td.n{font-variant-numeric:tabular-nums;text-align:right}
+table.t code{font-size:13px}
+.sw2{display:inline-block;width:12px;height:12px;margin-right:6px;vertical-align:-1px;border:1px solid #0e1116}
+.split{display:flex;height:46px;gap:2px;margin:10px 0 6px}
+.split span{display:flex;align-items:center;justify-content:center;font:700 16px "Space Grotesk",sans-serif;color:#fff;transition:flex-grow 1.2s cubic-bezier(.2,.7,.2,1)}
+.split span.m{color:#0e1116}
+.js .rv:not(.in) .split span{flex-grow:1!important}
+.slist{list-style:none;margin:0;padding:0;display:grid;gap:6px}
+.slist li{border:1.5px solid var(--line);padding:8px 10px;font-size:14px;transition:background .3s,border-color .3s}
+.slist li b{font:500 12px "IBM Plex Mono",monospace;color:var(--link);margin-right:8px}
+.slist li.on{background:var(--sun);border-color:#0e1116;color:#0e1116}.slist li.on b{color:#0e1116}
+@media(max-width:999px){.slist{grid-template-columns:repeat(4,minmax(0,1fr))}.slist li{font-size:12px;padding:4px 6px}}
+@media(max-width:640px){.pair{grid-template-columns:minmax(0,1fr)}}
+</style>
+</head>
+<body>
+
+<nav><div class="wrap">
+<b>EV Siting BD</b>
+<a href="#background">Background</a><a href="#gis">GIS suitability</a><a href="#cv">Street-level check</a><a href="#results">Results</a><a href="#method">Method and code</a>
+</div><i id="prog"></i></nav>
+
+<header class="band"><div class="wrap hero">
+<div>
+<p class="coord"><span>Bangladesh national highways</span><span>Delphi-AHP</span><span>Weighted overlay</span><span>Street View</span><span>LangSAM · Grounding DINO · SAM 2</span></p>
+<h1>Where should EV chargers go?<span class="sub">Determining Suitable Locations for EV Charging Stations in Bangladesh: Coupling Spatial Multi-Criteria Analysis with LangSAM-2 Vision Transformer-Guided Ground Verification</span></h1>
+<p class="lede">A GIS analysis picks 87 highway sites from six map layers. A vision model then looks at each site from the road, and finds that 15 of them would not work on the ground.</p>
+<div class="figs">
+<div class="fig"><b>87</b><span>sites suitable on the GIS map</span></div>
+<div class="fig"><b>72</b><span>confirmed from street level</span></div>
+<div class="fig"><b>15</b><span>GIS false positives caught</span></div>
+</div>
+</div>
+<div class="lab">
+<p class="note" style="margin:0 0 8px"><b style="color:var(--ink)">Each square is one GIS-selected site.</b> <span id="wState">Before the street-level check: all 87 look suitable.</span></p>
+<div id="waffle" aria-label="87 sites: 42 highly suitable, 30 moderately suitable, 15 not suitable" role="img"></div>
+<div class="wkey"><span><i style="background:var(--hi)"></i><b>42</b> highly suitable, deploy now</span><span><i style="background:var(--mod)"></i><b>30</b> need minor upgrades</span><span><i style="background:var(--no)"></i><b>15</b> not suitable on the ground</span></div>
+<p style="margin:12px 0 0"><button type="button" class="go" id="wBtn">Run the ground check again</button></p>
+</div>
+</div></header>
+
+<section class="band alt" id="background"><div class="wrap">
+<p class="kick">Background</p>
+<h2>Bangladesh wants EVs, but has almost nowhere to charge them</h2>
+<div class="g3">
+<div class="gl"><div class="gi"><svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="13" fill="none" stroke="#0e1116" stroke-width="3"/><path d="M7 20h26M20 7c-6 7-6 19 0 26M20 7c6 7 6 19 0 26" stroke="#0e1116" stroke-width="2.4" fill="none"/></svg></div><b class="gm">Global</b><h3>Transition to electric</h3><p>Electric vehicles cut greenhouse gas emissions from transport and help meet SDG targets (Maselli et al., 2025).</p></div>
+<div class="gl"><div class="gi"><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M10 6h14l6 6v22H10z" fill="none" stroke="#0e1116" stroke-width="3"/><path d="M15 18h10M15 24h10M15 30h6" stroke="#0e1116" stroke-width="2.4"/></svg></div><b class="gm">Policy</b><h3>A national push</h3><p>The government has issued EV guidelines, incentives and infrastructure roadmaps to promote adoption.</p></div>
+<div class="gl"><div class="gi"><svg viewBox="0 0 40 40" aria-hidden="true"><rect x="10" y="8" width="14" height="26" rx="2" fill="none" stroke="#0e1116" stroke-width="3"/><path d="M24 16h4l2 3v9a2 2 0 0 1-4 0v-4" fill="none" stroke="#0e1116" stroke-width="2.4"/><path d="M18 13l-4 7h5l-3 7" stroke="#0e1116" stroke-width="2.4" fill="none"/></svg></div><b class="gm">&lt; 35</b><h3>Public chargers nationwide</h3><p>Without a planned charging network, the country is not ready for EVs on its highways (Abdullah-Al-Nahid et al., 2023).</p></div>
+</div>
+<h3 class="sub">Two research questions</h3>
+<div class="g2">
+<div class="card"><p class="kick" style="margin-bottom:8px">Macroscale</p><p style="margin:0;font-size:17px">Where are the best geographic zones for public EV charging stations along Bangladesh's highways?</p></div>
+<div class="card"><p class="kick" style="margin-bottom:8px">Microscale</p><p style="margin:0;font-size:17px">At ground level, how practical, accessible and operationally suitable is each of those sites?</p></div>
+</div>
+</div></section>
+
+<section class="band" id="gis"><div class="wrap">
+<p class="kick">Objective 1 · GIS suitability</p>
+<h2>Six map layers, weighted by experts</h2>
+<p class="lede">Each layer is rescored from not suitable to very highly suitable, then combined with weights from a Delphi-AHP survey (consistency ratio ≤ 0.10).</p>
+<div class="g2">
+<figure class="ig rv">
+<div class="bars" id="wBars"></div>
+<figcaption><b>Final weights</b>Infrastructure carries half the weight: a charger is only useful where the highway traffic and roadside services already are.</figcaption>
+</figure>
+<div class="card rv">
+<h3 style="margin-top:0">How the weights were set</h3>
+<ol style="margin:0;padding-left:20px;font-size:15px">
+<li><b>Delphi:</b> experts rate the criteria over repeated rounds until their views converge.</li>
+<li><b>AHP:</b> every pair of criteria is compared ("how much more important is A than B?"), and the weights come from the comparison matrix.</li>
+<li><b>Consistency check:</b> the matrix is accepted only if the consistency ratio is 0.10 or less, so the comparisons don't contradict each other.</li>
+<li><b>Weighted overlay:</b> each map cell's score is the weighted sum of its six layer scores.</li>
+</ol>
+</div>
+</div>
+
+<h3 class="sub">Explore the layers</h3>
+<div class="ltabs" role="tablist" aria-label="Layer" id="lTabs"></div>
+<div class="g2" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr)">
+<div class="pair" id="lPair">
+<figure><img id="lIn" src="assets/in_roads.jpg" alt="" width="428" height="554"><figcaption>Input layer</figcaption></figure>
+<figure><img id="lSc" src="assets/sc_roads.jpg" alt="" width="389" height="503"><figcaption>Reclassified suitability score</figcaption></figure>
+</div>
+<div>
+<p class="note" id="lGroup" style="margin:0"></p>
+<h3 id="lName" style="margin:4px 0 6px"></h3>
+<p class="lw" id="lW"></p>
+<p id="lTxt"></p>
+</div>
+</div>
+
+<h3 class="sub">The weighted overlay, one cell at a time</h3>
+<div class="g2">
+<div class="card rv">
+<p class="note" style="margin-top:0">Pick a score for each layer at one imaginary map cell (1 = not suitable, 5 = very highly suitable). The cell's score is the weighted sum.</p>
+<div class="cell" id="cell"></div>
+<div class="tot"><b id="cellTot">0</b><span id="cellCls" class="note"></span></div>
+</div>
+<figure class="ig rv tall"><button type="button" class="zoom" data-zoom="assets/final_map.jpg"><img src="assets/final_map.jpg" alt="Final suitability map of Bangladesh: very high to not suitable zones along the national highways, with the proposed EV charging station locations as dots" width="791" height="1024" loading="lazy"></button>
+<figcaption><b>87 suitable locations</b>The overlay's very high zones follow the highway corridors. Sites were placed in them along the national highways. Click to enlarge.</figcaption></figure>
+</div>
+<figure class="ig rv" style="margin-top:22px"><button type="button" class="zoom" data-zoom="assets/framework.jpg"><img src="assets/framework.jpg" alt="Framework: criteria grouped into infrastructural, accessibility and proximity, and environmental and physical, combined by AHP and weighted linear combination into the suitability map" width="2000" height="1116" loading="lazy"></button>
+<figcaption><b>From criteria to map</b>Three groups of criteria, combined by AHP weights and a weighted linear combination (WLC). Click to enlarge.</figcaption></figure>
+</div></section>
+
+<section class="band alt" id="cv"><div class="wrap">
+<p class="kick">Objective 2 · Street-level check</p>
+<h2>Looking at each site from the road</h2>
+<p class="lede">A map can't see whether there is room to park, a power line, or traffic. So each site's 360° Street View panorama is cut into four views, and LangSAM finds what matters in each.</p>
+<div class="pano rv"><img src="assets/panorama.jpg" alt="360 degree Street View panorama of a Bangladesh highway roadside" width="2400" height="1200" loading="lazy"></div>
+<p class="note">An example 360° panorama. It is split into front (0°), right (90°), rear (180°) and left (270°) views. Street View imagery © Google.</p>
+
+<h3 class="sub">What LangSAM looks for</h3>
+<div class="g2">
+<table class="t rv">
+<thead><tr><th>Group</th><th>Text prompt</th><th style="text-align:right">Weight</th><th style="text-align:right">Full at</th></tr></thead>
+<tbody>
+<tr><td><span class="sw2" style="background:var(--cy)"></span>Space</td><td><code>road. ground. dirt road. apron.</code></td><td class="n">0.30</td><td class="n">35% of view</td></tr>
+<tr><td><span class="sw2" style="background:var(--fl)"></span>Fleet</td><td><code>bus. truck. cargo truck. van.</code></td><td class="n">0.25</td><td class="n">10%</td></tr>
+<tr><td><span class="sw2" style="background:var(--gr)"></span>Grid infra</td><td><code>utility pole. power line. electric wire. sign board.</code></td><td class="n">0.25</td><td class="n">5%</td></tr>
+<tr><td><span class="sw2" style="background:var(--am)"></span>Amenity</td><td><code>building. shop. fuel station.</code></td><td class="n">0.20</td><td class="n">12%</td></tr>
+</tbody></table>
+<div class="card rv"><h3 style="margin-top:0">Why these four</h3><p style="font-size:15px;margin:0"><b>Space</b> to build and park. <b>Fleet</b>: buses and trucks mean charging demand. <b>Grid</b>: poles and wires mean power is close. <b>Amenity</b>: somewhere to wait while charging. Small things like poles get full marks at small coverage, because they are thin in any photo.</p></div>
+</div>
+
+<h3 class="sub">Location 1, four views</h3>
+<div class="g2">
+<div class="lab sq"><div class="cmp" id="cV"><img id="vB" src="assets/loc1_v0_photo.jpg" alt="Street View of the site" width="216" height="216" style="width:100%"><div class="ov"><img id="vO" src="assets/loc1_v0_seg.jpg" alt="" width="216" height="216"></div><span class="tg tl">segmented</span><span class="tg tr">photo</span><i class="hd"></i><input type="range" min="0" max="100" value="50" aria-label="Move the divider between the segmentation and the photo"></div></div>
+<div>
+<div class="tabs" role="tablist" aria-label="View" id="vTabs"></div>
+<p style="margin:0"><b style="font:700 48px/1 'Space Grotesk',sans-serif" id="vScore">0</b><span class="note"> / 100 EV-CSSI</span> <span class="tier" id="vTier"></span></p>
+<div class="vbars" id="vBars"></div>
+<p class="note" style="margin-top:12px">The left view scores highest: open ground, a parked truck, power poles and shops. One good view is enough for a site; this one rates the site moderately suitable (55–75). Bars show each group's sub-score.</p>
+</div>
+</div>
+
+<h3 class="sub">Try the index</h3>
+<div class="g2">
+<div class="card">
+<p class="note" style="margin-top:0">Set how much of a view each group covers. It starts at the values LangSAM measured for one real view (<code>stv.png</code>). The formula is the one in the code: sub-score = min(1, coverage ÷ full-marks coverage), index = 100 × weighted sum.</p>
+<div class="calc" id="calc"></div>
+<p style="margin:14px 0 0"><button type="button" id="cReset">Back to the measured view</button></p>
+</div>
+<div class="card">
+<p class="note" style="margin:0">EV Charging Station Suitability Index</p>
+<p style="margin:4px 0"><b style="font:700 64px/1 'Space Grotesk',sans-serif" id="cIdx">0</b><span class="note"> / 100</span></p>
+<span class="tier" id="cTier"></span>
+<div class="gauge" aria-hidden="true"><span style="flex:55;background:#f0b3b3">low</span><span style="flex:20;background:#f6d48a">feeder</span><span style="flex:25;background:#a9d8b4">tier 1</span><i class="k" id="cK" data-v=""></i></div>
+<div class="vbars" id="cBars"></div>
+</div>
+</div>
+
+<h3 class="sub">The model</h3>
+<div class="g2">
+<figure class="ig rv">
+<svg viewBox="0 0 560 300" role="img" aria-label="LangSAM: a text prompt and the image go into Grounding DINO, which returns boxes; SAM 2.1 turns each box into a pixel mask; mask coverage gives the sub-scores and the index">
+<g font-size="13" fill="var(--ink)">
+<rect x="10" y="20" width="130" height="50" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="22" y="42" font-weight="600">Text prompt</text><text x="22" y="60" font-size="11" fill="var(--mute)">"bus. truck. ..."</text>
+<rect x="10" y="110" width="130" height="50" fill="var(--bg)" stroke="var(--ink)" stroke-width="1.5"/><text x="22" y="132" font-weight="600">Street View</text><text x="22" y="150" font-size="11" fill="var(--mute)">one 90° view</text>
+<rect x="190" y="20" width="170" height="140" fill="light-dark(#eef1f5,#1d2129)" stroke="var(--ink)" stroke-width="1.5"/><text x="202" y="44" font-weight="700">Grounding DINO</text><text x="202" y="66" font-size="12">BERT text encoder</text><text x="202" y="84" font-size="12">Swin-T image backbone</text><text x="202" y="102" font-size="12">text–image cross-attention</text><text x="202" y="140" font-size="12" fill="var(--mute)">→ boxes for each prompt</text>
+<rect x="190" y="200" width="170" height="80" fill="light-dark(#eef1f5,#1d2129)" stroke="var(--ink)" stroke-width="1.5"/><text x="202" y="224" font-weight="700">SAM 2.1</text><text x="202" y="244" font-size="12">Hiera-L image encoder</text><text x="202" y="262" font-size="12">box prompt → mask decoder</text>
+<rect x="410" y="200" width="140" height="80" fill="var(--sun)" stroke="#0e1116" stroke-width="1.5"/><text x="422" y="224" font-weight="700" fill="#0e1116">Pixel masks</text><text x="422" y="244" font-size="12" fill="#0e1116">coverage per group</text><text x="422" y="262" font-size="12" fill="#0e1116">→ EV-CSSI</text>
+</g>
+<g stroke="var(--mute)" stroke-width="1.6" fill="none"><path d="M140 45h48M140 135h48M275 160v38M360 240h48M140 135h20v105h28"/></g>
+</svg>
+<figcaption><b>LangSAM = find, then cut out</b>Grounding DINO turns words into boxes; SAM 2.1 turns each box into exact pixels. No training on Bangladesh roads was needed: the prompts are plain English.</figcaption>
+</figure>
+<table class="t rv">
+<thead><tr><th>Module</th><th style="text-align:right">Blocks</th><th>Attention</th></tr></thead>
+<tbody>
+<tr><td>Grounding DINO: image (Swin-T)</td><td class="n">12</td><td>windowed and shifted-window self-attention</td></tr>
+<tr><td>Grounding DINO: text backbone</td><td class="n">12</td><td>multi-head self-attention</td></tr>
+<tr><td>Grounding DINO: encoder</td><td class="n">6</td><td>deformable self-attn + bi-directional cross-attn</td></tr>
+<tr><td>Grounding DINO: decoder</td><td class="n">6</td><td>query self-attn + text and image cross-attn</td></tr>
+<tr><td>SAM 2.1: image encoder (Hiera-L)</td><td class="n">48</td><td>mask-unit windowed + global attention</td></tr>
+<tr><td>SAM 2.1: prompt and mask decoder</td><td class="n">2</td><td>two-way token–image cross-attention</td></tr>
+</tbody></table>
+</div>
+</div></section>
+
+<section class="band" id="results"><div class="wrap">
+<p class="kick">Results</p>
+<h2>72 of 87 sites hold up on the ground</h2>
+<figure class="ig rv">
+<div class="split" role="img" aria-label="42 highly suitable, 30 moderately suitable, 15 not suitable, out of 87"><span style="flex-grow:42;background:var(--hi)">42</span><span class="m" style="flex-grow:30;background:var(--mod)">30</span><span style="flex-grow:15;background:var(--no)">15</span></div>
+<div class="wkey"><span><i style="background:var(--hi)"></i>highly suitable 48.3%</span><span><i style="background:var(--mod)"></i>moderately suitable 34.5%</span><span><i style="background:var(--no)"></i>not suitable 17.2%</span></div>
+<figcaption><b>Street-level verdict on all 87 GIS sites</b>83% are confirmed; 1 in 6 sites that looked suitable on the map is not.</figcaption>
+</figure>
+<div style="margin-top:22px" class="rv">
+<table class="t">
+<thead><tr><th>Category</th><th style="text-align:right">Sites</th><th>What the street view showed</th></tr></thead>
+<tbody>
+<tr><td><span class="sw2" style="background:var(--hi)"></span>Highly suitable</td><td class="n">42</td><td>Ready for deployment now: enough clear space and good road access.</td></tr>
+<tr><td><span class="sw2" style="background:var(--mod)"></span>Moderately suitable</td><td class="n">30</td><td>Viable, but needs targeted work first: pavement levelling, shoulder widening, or a utility hookup.</td></tr>
+<tr><td><span class="sw2" style="background:var(--no)"></span>Not suitable (GIS false positive)</td><td class="n">15</td><td>Rejected for physical barriers the national map layers cannot see: encroachments, nearby water bodies, steep drops beside the road.</td></tr>
+</tbody></table>
+</div>
+<div class="g3" style="margin-top:26px">
+<div class="gl"><h3>Ground check is needed</h3><p>A GIS overlay alone overestimates where chargers can go: 15 of 87 sites failed at street level.</p></div>
+<div class="gl"><h3>Scales cheaply</h3><p>Text-prompted vision needs no labelled training data, so the same check can run along the whole highway network.</p></div>
+<div class="gl"><h3>Saves money before building</h3><p>Unbuildable sites are dropped, and sites needing upgrades are flagged, before any capital is spent.</p></div>
+</div>
+<figure class="ig rv" style="margin-top:22px"><button type="button" class="zoom" data-zoom="assets/loc1_figure.jpg"><img src="assets/loc1_figure.jpg" alt="Location 1 assessment: four street views, their segmentation and the sub-scores for each" width="1492" height="803" loading="lazy"></button>
+<figcaption><b>The full output for one site</b>Four views, their masks and the sub-scores, as the script draws them. Click to enlarge. Street View imagery © Google.</figcaption></figure>
+</div></section>
+
+<section class="band alt" id="method"><div class="wrap">
+<p class="kick">Method and code</p>
+<h2>Step by step</h2>
+<p class="lede">The GIS stage was built in ArcGIS. The street-level stage is Python. Each code box is copied line for line from the scoring script; where lines are skipped, the box says which.</p>
+<div class="story">
+<div class="stick"><ol class="slist" id="slist"><li><b>1</b>Criteria and AHP weights</li><li><b>2</b>Rescore each layer</li><li><b>3</b>Weighted overlay, 87 sites</li><li><b>4</b>Four Street View views</li><li><b>5</b>Prompt groups</li><li><b>6</b>Segment and measure</li><li><b>7</b>Suitability index</li><li><b>8</b>Verdict per site</li></ol><div class="stcap"><b id="stTitle"></b><span class="pips" id="pips"></span></div></div>
+<div class="steps">
+
+<div class="step" data-st="0"><p class="k">Step 1 · GIS (ArcGIS)</p><h3>Six criteria, weighted by Delphi-AHP</h3><p>Road network, transport amenities and activity centres, land cover (predicted for 2030), elevation, flood-prone areas and geology. Experts compared them in pairs over Delphi rounds; the AHP weights passed the consistency test (CR ≤ 0.10).</p></div>
+
+<div class="step" data-st="1"><p class="k">Step 2 · GIS (ArcGIS)</p><h3>One suitability scale for every layer</h3><p>Each raster is reclassified to the same five classes, from not suitable to very highly suitable: near a highway scores high, a flood-prone zone scores low, and so on. Now the layers can be added.</p></div>
+
+<div class="step" data-st="2"><p class="k">Step 3 · GIS (ArcGIS)</p><h3>Weighted linear combination</h3><p>The six rescored rasters are multiplied by their weights and summed. The very high zones follow the highway corridors, and 87 sites are placed in them.</p></div>
+
+<div class="step" data-st="3"><p class="k">Step 4 · Street View</p><h3>Four views per site</h3><p>Each site's 360° panorama is cut into four 90° views: front, right, rear and left. Each view is scored on its own.</p>
+<div class="codes"><div class="codebox"><header><span>Load the model and one view<small>langSAM · lines 12–19, 32–35</small></span><button type="button" data-copy>Copy</button></header><pre><code>device = "cuda" if torch.cuda.is_available() else "cpu"
+print(f"[INFO] Running on Device: {device} ({torch.cuda.get_device_name(0)})")
+
+<span class="c"># -------------------------------------------------------------------------</span>
+<span class="c"># 2. Model Initialization</span>
+<span class="c"># -------------------------------------------------------------------------</span>
+print("[INFO] Initializing LangSAM...")
+model = LangSAM()
+<span class="el">    ⋯  lines 20–31 not shown</span>
+image_pil = Image.open(image_path).convert("RGB")
+img_w, img_h = image_pil.size
+total_pixels = img_w * img_h
+print(f"[INFO] Loaded image: {image_path} ({img_w}x{img_h})")</code></pre></div></div></div>
+
+<div class="step" data-st="4"><p class="k">Step 5 · LangSAM</p><h3>Four prompt groups, each with a weight and a saturation point</h3><p>A group's saturation point is the coverage that earns full marks. Poles and wires are thin, so 5% coverage is plenty; open space needs 35%.</p>
+<div class="codes"><div class="codebox"><header><span>Prompt groups<small>langSAM · lines 40–65</small></span><button type="button" data-copy>Copy</button></header><pre><code>categories = {
+    "space": {
+        "prompt": "road. ground. dirt road. apron.",
+        "weight": 0.30,
+        "saturation_threshold": 0.35,
+        "color": [0, 255, 255]   <span class="c"># Cyan</span>
+    },
+    "fleet": {
+        "prompt": "bus. truck. cargo truck. van.",
+        "weight": 0.25,
+        "saturation_threshold": 0.10,
+        "color": [255, 50, 50]    <span class="c"># Red</span>
+    },
+    "grid_infra": {
+        "prompt": "utility pole. power line. electric wire. sign board.",
+        "weight": 0.25,
+        "saturation_threshold": 0.05,
+        "color": [255, 220, 0]   <span class="c"># Yellow</span>
+    },
+    "amenity": {
+        "prompt": "building. shop. fuel station.",
+        "weight": 0.20,
+        "saturation_threshold": 0.12,
+        "color": [50, 100, 255]  <span class="c"># Blue</span>
+    }
+}</code></pre></div></div></div>
+
+<div class="step" data-st="5"><p class="k">Step 6 · LangSAM</p><h3>Segment, merge, measure</h3><p>For each group, LangSAM returns one mask per detected object. The masks are merged, and the share of the view they cover becomes the group's sub-score, capped at 1.</p>
+<div class="codes"><div class="codebox"><header><span>Segment and score each group<small>langSAM · lines 74–103</small></span><button type="button" data-copy>Copy</button></header><pre><code>for cat_name, cat_data in categories.items():
+    print(f"--&gt; Segmenting: {cat_name} ('{cat_data['prompt']}')")
+    
+    results = model.predict([image_pil], [cat_data["prompt"]])
+    detected_masks = results[0]["masks"]
+    
+    <span class="c"># Convert to pure NumPy array regardless of whether output is Torch or NumPy</span>
+    if isinstance(detected_masks, torch.Tensor):
+        detected_masks = detected_masks.detach().cpu().numpy()
+    else:
+        detected_masks = np.asarray(detected_masks)
+    
+    <span class="c"># Ensure correct boolean reduction along axis 0</span>
+    if len(detected_masks) &gt; 0 and detected_masks.size &gt; 0:
+        combined_mask = np.any(detected_masks, axis=0).astype(bool)
+    else:
+        combined_mask = np.zeros((img_h, img_w), dtype=bool)
+        
+    masks_dict[cat_name] = combined_mask
+    
+    <span class="c"># Calculate coverage ratio</span>
+    cat_pixels = int(np.sum(combined_mask))
+    ratio = cat_pixels / total_pixels
+    ratios[cat_name] = ratio
+    
+    <span class="c"># Calculate sub-score clamped to 1.0 (100%)</span>
+<span class="h">    score = min(1.0, ratio / cat_data["saturation_threshold"])</span>
+    sub_scores[cat_name] = score
+    
+    print(f"    - Pixel Coverage: {ratio * 100:.2f}% | Sub-score: {score:.3f}")</code></pre></div></div></div>
+
+<div class="step" data-st="6"><p class="k">Step 7 · Index</p><h3>EV-CSSI and its tiers</h3><p>The weighted sum of sub-scores, out of 100: 75 or more is a tier 1 highway hub, 55 to 75 a feeder station, below 55 a constrained site.</p>
+<div class="codes"><div class="codebox"><header><span>Suitability index and tier<small>langSAM · lines 108–121</small></span><button type="button" data-copy>Copy</button></header><pre><code><span class="h">total_index = sum(categories[k]["weight"] * sub_scores[k] for k in categories) * 100</span>
+
+print("\n" + "=" * 55)
+print(f"  EV CHARGING STATION SUITABILITY INDEX: {total_index:.2f} / 100")
+print("=" * 55)
+
+if total_index &gt;= 75:
+    classification = "Highly Suitable (Tier 1 Highway Hub)"
+elif total_index &gt;= 55:
+    classification = "Moderately Suitable (Feeder Station)"
+else:
+    classification = "Low Suitability (Constrained Site)"
+print(f"  Site Classification: {classification}")
+print("=" * 55)</code></pre></div></div></div>
+
+<div class="step" data-st="7"><p class="k">Step 8 · Verdict</p><h3>Masks drawn back on the photo, then a decision per site</h3><p>The masks are blended onto each view so the score can be checked by eye. Each site is then rated highly suitable, moderately suitable (needs upgrades) or not suitable.</p>
+<div class="codes"><div class="codebox"><header><span>Colour overlay<small>langSAM · lines 126–136</small></span><button type="button" data-copy>Copy</button></header><pre><code>composite_overlay = np.array(image_pil, dtype=np.float32)
+
+for cat_name, cat_data in categories.items():
+    mask = masks_dict[cat_name]
+    color = np.array(cat_data["color"], dtype=np.float32)
+    alpha = 0.45
+    
+    <span class="c"># Apply color overlay to masked pixels</span>
+    composite_overlay[mask] = (1 - alpha) * composite_overlay[mask] + alpha * color
+
+composite_overlay = np.clip(composite_overlay, 0, 255).astype(np.uint8)</code></pre></div></div></div>
+
+</div>
+</div>
+</div></section>
+
+<footer class="band"><div class="wrap">
+<p>EV charging site selection for Bangladesh. Kazi Rifat Hossain, Department of Geography and the Environment, University of North Texas. Street View imagery © Google.</p>
+<p>Also see my <a href="https://kazirifat123.github.io/2.5D-Raytracing-Shadow-Analysis.github.io-/">2.5D rooftop shadow ray-tracing engine</a> and <a href="https://kazirifat123.github.io/rGMS-Net-Model-for-Segmenting-Usable-Rooftop-Area/">rGMS-Net usable rooftop segmentation</a>.</p>
+</div></footer>
+
+<dialog id="box"><button type="button" id="boxClose">Close</button><img id="boxImg" alt=""></dialog>
+
+<script>
+{
+const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
+const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
+const ease=t=>1-Math.pow(1-t,3);
+
+/* ---------- hero: 87 sites ---------- */
+const wf=$('#waffle');
+wf.innerHTML=Array.from({length:87},(_,i)=>`<i class="${i<42?'h':i<72?'m':'n'}" style="--i:${i}"></i>`).join('');
+function check(){wf.classList.remove('on');$('#wState').textContent='Before the street-level check: all 87 look suitable.';
+ setTimeout(()=>{wf.classList.add('on');$('#wState').textContent='After the street-level check: 72 confirmed, 15 rejected.'},reduce?0:700)}
+$('#wBtn').addEventListener('click',check);
+
+/* ---------- weights + layer explorer ---------- */
+const G={infra:['Infrastructural','var(--infra)'],acc:['Accessibility and proximity','var(--acc)'],env:['Environmental and physical','var(--env)']};
+const L=[
+ {k:'roads',n:'Road network',w:28,g:'infra',iw:428,ih:554,sw:389,sh:503,t:'The national highway network. Cells close to a highway score highest: that is where EVs will travel and need to charge.'},
+ {k:'amen',n:'Transport amenities and activity centres',w:22,g:'infra',iw:772,ih:1000,sw:428,sh:554,t:'Kernel density of roadside services and facilities. Drivers charge where they can stop, eat and rest, so dense clusters score high.'},
+ {k:'lulc',n:'Land cover (predicted 2030)',w:18,g:'acc',iw:769,ih:1000,sw:774,sh:1000,t:'Land use and land cover predicted for 2030, so sites suit the country as it is growing, not only as it is today. Built-up land scores high; water and forest score low.'},
+ {k:'dem',n:'Elevation (DEM)',w:8,g:'acc',iw:768,ih:1000,sw:774,sh:1000,t:'Elevation from 1,053 m down to below sea level. Low, flat floodplain is easy to build on but floods; the score balances access against water.'},
+ {k:'flood',n:'Flood-prone area',w:12,g:'env',iw:767,ih:1000,sw:772,sh:1000,t:'Flash, river and tidal flood zones from a national flood hazard assessment. Chargers are electrical equipment, so flood-prone cells score low.'},
+ {k:'geology',n:'Geology (soil)',w:12,g:'env',iw:771,ih:1000,sw:772,sh:1000,t:'Surface geology and soil units. Firm ground suits foundations; soft deltaic and tidal deposits score lower.'}];
+$('#wBars').innerHTML=Object.entries(G).map(([g,[gn,c]])=>`<h4>${gn}</h4>`+L.filter(l=>l.g===g).map(l=>`<div class="br"><span>${l.n.replace(' (predicted 2030)','').replace('Transport amenities and activity centres','Amenities, activity centres')}</span><span class="t"><i style="--w:${l.w/30*100}%;background:${c}"></i></span><b>${l.w}%</b></div>`).join('')).join('');
+let li=0;
+function showL(i){li=i;const l=L[i];
+ $$('#lTabs button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+ const a=$('#lIn'),b=$('#lSc');a.width=l.iw;a.height=l.ih;b.width=l.sw;b.height=l.sh;
+ a.src=`assets/in_${l.k}.jpg`;b.src=`assets/sc_${l.k}.jpg`;a.alt=`${l.n}: input map of Bangladesh`;b.alt=`${l.n}: suitability score map`;
+ $('#lGroup').textContent=G[l.g][0]+' criteria';$('#lName').textContent=l.n;$('#lW').textContent=l.w+'%';$('#lW').style.color=G[l.g][1];$('#lTxt').textContent=l.t}
+$('#lTabs').innerHTML=L.map((l,i)=>`<button type="button" role="tab" aria-selected="false"><i style="background:${G[l.g][1]}"></i>${l.n.split(' (')[0]}</button>`).join('');
+$$('#lTabs button').forEach((b,i)=>b.addEventListener('click',()=>showL(i)));showL(0);
+
+/* ---------- one-cell overlay ---------- */
+const CL=['not suitable','low','moderate','high','very high'];
+$('#cell').innerHTML=L.map((l,i)=>`<label for="c${i}">${l.n}</label><span class="w">× ${(l.w/100).toFixed(2)}</span><select id="c${i}">${CL.map((c,k)=>`<option value="${k+1}"${k+1===[5,4,4,3,3,3][i]?' selected':''}>${k+1} · ${c}</option>`).join('')}</select>`).join('');
+function cell(){const v=L.reduce((s,l,i)=>s+l.w/100*+$('#c'+i).value,0);$('#cellTot').textContent=v.toFixed(2);
+ $('#cellCls').textContent=`on the 1–5 scale: closest to "${CL[Math.min(4,Math.max(0,Math.round(v)-1))]}"`}
+$$('#cell select').forEach(s=>s.addEventListener('change',cell));cell();
+
+/* ---------- Location 1 views ---------- */
+function cmp(el){const r=el.querySelector('input'),set=v=>el.style.setProperty('--x',v+'%');r.addEventListener('input',()=>set(r.value));set(r.value)}
+cmp($('#cV'));
+const C=[['Space','var(--cy)',.30],['Fleet','var(--fl)',.25],['Grid infra','var(--gr)',.25],['Amenity','var(--am)',.20]];
+const V=[['Front 0°',38.6,[100,4,7,30]],['Right 90°',36.6,[100,18,8,0]],['Rear 180°',45.6,[100,30,26,7]],['Left 270°',65.8,[96,69,27,64]]];
+const tier=x=>x>=75?['Tier 1 highway hub','#a9d8b4']:x>=55?['Feeder station','#f6d48a']:['Constrained site','#f0b3b3'];
+const bars=(host,sub)=>{host.innerHTML=C.map(([n,c],k)=>`<div class="vb"><span>${n}</span><span class="t"><i style="width:${sub[k]}%;background:${c}"></i></span><b>${Math.round(sub[k])}%</b></div>`).join('')};
+$('#vTabs').innerHTML=V.map(v=>`<button type="button" role="tab" aria-selected="false">${v[0]}</button>`).join('');
+function showV(i){const v=V[i];$$('#vTabs button').forEach((b,j)=>b.setAttribute('aria-selected',j===i));
+ $('#vB').src=`assets/loc1_v${i}_photo.jpg`;$('#vO').src=`assets/loc1_v${i}_seg.jpg`;$('#vB').alt=`Location 1, ${v[0]} view`;
+ $('#vScore').textContent=v[1].toFixed(1);const[t,c]=tier(v[1]);$('#vTier').textContent=t;$('#vTier').style.background=c;bars($('#vBars'),v[2])}
+$$('#vTabs button').forEach((b,i)=>b.addEventListener('click',()=>showV(i)));showV(3);
+
+/* ---------- index calculator ---------- */
+const SAT=[35,10,5,12],MEAS=[32.67,5.78,0.83,5.26];
+$('#calc').innerHTML=C.map(([n,c],k)=>`<div class="cr"><label for="r${k}"><span class="sw2" style="background:${c}"></span>${n} coverage</label><b id="o${k}"></b><input type="range" id="r${k}" min="0" max="${SAT[k]*2}" step="0.01" value="${MEAS[k]}"><small>full marks at ${SAT[k]}% · weight ${C[k][2].toFixed(2)}</small></div>`).join('');
+function calc(){const sub=SAT.map((s,k)=>Math.min(1,+$('#r'+k).value/s)*100);
+ SAT.forEach((s,k)=>$('#o'+k).textContent=(+$('#r'+k).value).toFixed(1)+'%');
+ const x=C.reduce((a,c,k)=>a+c[2]*sub[k],0);$('#cIdx').textContent=x.toFixed(1);
+ const[t,col]=tier(x);$('#cTier').textContent=t;$('#cTier').style.background=col;
+ const k=$('#cK');k.style.left=x+'%';k.dataset.v=x.toFixed(1);bars($('#cBars'),sub)}
+$$('#calc input').forEach(r=>r.addEventListener('input',calc));
+$('#cReset').addEventListener('click',()=>{MEAS.forEach((m,k)=>$('#r'+k).value=m);calc()});calc();
+
+/* ---------- copy + zoom ---------- */
+$$('[data-copy]').forEach(b=>b.addEventListener('click',async()=>{try{await navigator.clipboard.writeText(b.closest('.codebox').querySelector('code').textContent);b.textContent='Copied'}catch{b.textContent='Select and copy'}setTimeout(()=>b.textContent='Copy',1600)}));
+const box=$('#box');
+$$('[data-zoom]').forEach(b=>b.addEventListener('click',()=>{$('#boxImg').src=b.dataset.zoom;$('#boxImg').alt=b.querySelector('img').alt;box.showModal()}));
+$('#boxClose').addEventListener('click',()=>box.close());box.addEventListener('click',e=>{if(e.target===box)box.close()});
+
+/* ---------- method story ---------- */
+const steps=$$('#method .step');$('#pips').innerHTML=steps.map(()=>'<i></i>').join('');let sk=-1;
+function storyTick(){const line=innerHeight*.5;let k=0;steps.forEach((el,i)=>{if(el.getBoundingClientRect().top<line)k=i});if(k===sk)return;sk=k;
+ const st=+steps[k].dataset.st;$$('#slist li').forEach((li,i)=>li.classList.toggle('on',i===st));
+ $('#stTitle').textContent=steps[k].querySelector('.k').textContent;[...$('#pips').children].forEach((p,i)=>p.classList.toggle('on',i<=k))}
+
+/* ---------- progress, current section ---------- */
+const pr=$('#prog');function progress(){const d=document.documentElement,m=d.scrollHeight-innerHeight;pr.style.transform=`scaleX(${m>0?d.scrollTop/m:0})`}
+let tk=false;addEventListener('scroll',()=>{if(tk)return;tk=true;requestAnimationFrame(()=>{tk=false;storyTick();progress()})},{passive:true});
+const links=$$('nav a');const so=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting)links.forEach(a=>a.classList.toggle('on',a.getAttribute('href')==='#'+e.target.id))}),{rootMargin:'-45% 0px -50% 0px'});
+$$('section[id]').forEach(s=>so.observe(s));
+
+/* ---------- motion on scroll ---------- */
+function countUp(el){const end=el.textContent,m=end.match(/\d[\d,]*\.?\d*/);if(!m)return;
+ const raw=m[0],v=parseFloat(raw.replace(/,/g,'')),dec=(raw.split('.')[1]||'').length,t0=performance.now();
+ const st=t=>{const p=Math.min(1,(t-t0)/1300),x=v*ease(p);el.textContent=p<1?end.replace(raw,x.toFixed(dec)):end;if(p<1)requestAnimationFrame(st)};requestAnimationFrame(st)}
+if(!reduce){
+ document.documentElement.classList.add('js');
+ const io=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;e.target.classList.add('in');io.unobserve(e.target)}),{rootMargin:'0px 0px -8% 0px'});
+ $$('section h2,.ig,.gl,.card,.zoom,.gap,.step,.pano').forEach(el=>{el.classList.add('rv');io.observe(el)});
+ $$('.rv').forEach(el=>io.observe(el));
+ const co=new IntersectionObserver(es=>es.forEach(e=>{if(!e.isIntersecting)return;countUp(e.target);co.unobserve(e.target)}),{threshold:.6});
+ $$('.fig b').forEach(el=>co.observe(el));
+ setTimeout(check,400);
+}else{wf.classList.add('on');$('#wState').textContent='After the street-level check: 72 confirmed, 15 rejected.'}
+storyTick();progress();
+}
+</script>
+<script type="module">const h=self.claude?.hot,$=i=>document.getElementById(i),v=e=>/checkbox|radio/.test(e.type)?e.checked:e.value,was={},t={},L=new Promise(r=>addEventListener('DOMContentLoaded',r)).then(()=>document.querySelectorAll('input,textarea,select').forEach(e=>{if(/^[cr]|-o/.test(e.type)||!/[^a-z](file|select-m.*|pass(wd|words?|code|phrase|port)?|pwd|[a-z]*(secret|token)|(api|private)[\W_]*keys?|cc(n.*)?|(credit|debit)?card(n.*)?|cv[vc]|security[\W_]*(code|num.*)|ssn|iban|pin(code)?|t?otp|(account|routing)[\W_]*n(um(ber)?|o)|one-time)[^a-z]/i.test(['',e.type,e.id,e.name,e.autocomplete,e.ariaLabel,e.placeholder,e.labels?.[0]?.textContent,''].join().replace(/[A-Z]+/g,c=>' '+c)))was[e.id]=v(e)}));let n=0;for(const x of['keydown','pointerdown'])addEventListener(x,e=>e.isTrusted&&(n=0),true);addEventListener('input',e=>{t[e.target.id]=1;h?.snapshot(()=>({_:Object.keys(t).filter(i=>i in was&&$(i)).map(i=>[i,was[i],v($(i))]),n:n+1}))},true);h?.ready(async d=>{await L;if((n=d.n|0)<9)d._?.forEach(([i,a,b])=>{const e=$(i),c=e&&v(e);if(e&&was[i]===a&&c!==b)if(b===!!b)e.click();else if(e.value=b,e.value!==b)e.value=c;else for(const x of['input','change'])e.dispatchEvent(new Event(x,{bubbles:true}))})})</script>
+</body>
+</html>
